@@ -243,13 +243,15 @@ export default function Home() {
               </div>
             </ArchFrame>
 
-            <div className="absolute -bottom-9 left-1/2 flex -translate-x-1/2 animate-float items-center gap-2.5 whitespace-nowrap rounded-2xl border border-majorelle-100 bg-white px-4 py-3 text-majorelle-900 shadow-lift">
-              <span className="grid h-9 w-9 place-items-center rounded-xl bg-sand-100 text-sand-700">
-                <Sparkles size={17} />
-              </span>
-              <div className="text-xs leading-tight">
-                <p className="font-semibold">New here?</p>
-                <p className="text-slate-500">Say salam in the intro thread</p>
+            <div className="pointer-events-none absolute inset-x-0 -bottom-9 flex justify-center px-4">
+              <div className="pointer-events-auto flex max-w-full animate-float items-center gap-2.5 whitespace-nowrap rounded-2xl border border-majorelle-100 bg-white px-4 py-3 text-majorelle-900 shadow-lift">
+                <span className="grid h-9 w-9 place-items-center rounded-xl bg-sand-100 text-sand-700">
+                  <Sparkles size={17} />
+                </span>
+                <div className="text-xs leading-tight">
+                  <p className="font-semibold">New here?</p>
+                  <p className="text-slate-500">Say salam in the intro thread</p>
+                </div>
               </div>
             </div>
           </div>

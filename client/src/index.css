@@ -116,6 +116,11 @@
   }
   .prose-post code {
     @apply rounded-md bg-majorelle-50 px-1.5 py-0.5 font-mono text-[0.86em] text-majorelle-700;
+    display: inline-block;
+    max-width: 100%;
+    overflow-x: auto;
+    white-space: nowrap;
+    vertical-align: baseline;
   }
   .prose-post pre {
     @apply overflow-x-auto rounded-xl bg-majorelle-950 p-4 text-left text-sm leading-6 text-majorelle-50;
@@ -123,6 +128,11 @@
   }
   .prose-post pre code {
     @apply bg-transparent p-0 text-inherit;
+    display: inline;
+    max-width: none;
+    overflow: visible;
+    white-space: inherit;
+    vertical-align: baseline;
   }
   .prose-post hr {
     @apply my-8 border-majorelle-100;

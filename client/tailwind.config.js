@@ -81,7 +81,7 @@ export default {
       },
       animation: {
         'fade-up': 'fadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) both',
-        'fade-in': 'fadeIn 0.4s ease-out both',
+        'fade-in': 'fadeIn 0.2s ease-out both',
         float: 'float 7s ease-in-out infinite',
         shimmer: 'shimmer 1.6s linear infinite',
         'pop-in': 'popIn 0.25s cubic-bezier(0.22, 1, 0.36, 1) both',

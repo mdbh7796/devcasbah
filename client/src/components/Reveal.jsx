@@ -7,10 +7,15 @@ export default function Reveal({ children, delay = 0, className = '', as: Tag = 
   useEffect(() => {
     const node = ref.current;
     if (!node) return undefined;
-    if (typeof IntersectionObserver === 'undefined') {
+
+    const rect = node.getBoundingClientRect();
+    const alreadyInView = rect.top < window.innerHeight && rect.bottom > 0;
+
+    if (typeof IntersectionObserver === 'undefined' || alreadyInView) {
       setVisible(true);
       return undefined;
     }
+
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) {
@@ -18,7 +23,7 @@ export default function Reveal({ children, delay = 0, className = '', as: Tag = 
           observer.disconnect();
         }
       },
-      { threshold: 0.08, rootMargin: '0px 0px -30px 0px' }
+      { threshold: 0 }
     );
     observer.observe(node);
     return () => observer.disconnect();

@@ -196,7 +196,7 @@ export default function Feed() {
                 type="search"
                 value={searchInput}
                 onChange={(event) => setSearchInput(event.target.value)}
-                placeholder="Search discussions, tags or authors…"
+                placeholder="Search posts, tags, authors…"
                 className="input !pl-10 !pr-10"
                 aria-label="Search discussions"
               />
@@ -245,14 +245,14 @@ export default function Feed() {
               })}
             </div>
 
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-majorelle-50 pt-4">
-              <div className="flex flex-wrap items-center gap-1.5" role="group" aria-label="Sort discussions">
+            <div className="mt-4 flex flex-col items-start gap-2 border-t border-majorelle-50 pt-4 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+              <div className="flex flex-wrap items-center gap-1 sm:gap-1.5" role="group" aria-label="Sort discussions">
                 {SORT_OPTIONS.map((option) => (
                   <button
                     key={option.value}
                     type="button"
                     onClick={() => selectSort(option.value)}
-                    className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                    className={`rounded-lg px-2.5 py-1.5 text-xs font-semibold transition sm:px-3 ${
                       sort === option.value
                         ? 'bg-majorelle-50 text-majorelle-700'
                         : 'text-slate-500 hover:bg-majorelle-50/60 hover:text-majorelle-700'
