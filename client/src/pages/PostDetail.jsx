@@ -41,6 +41,7 @@ export default function PostDetail() {
   const [submittingComment, setSubmittingComment] = useState(false);
   const [likingComments, setLikingComments] = useState({});
   const [deletingComments, setDeletingComments] = useState({});
+  const [confirmingCommentId, setConfirmingCommentId] = useState(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -48,6 +49,7 @@ export default function PostDetail() {
     setError(null);
     setPost(null);
     setConfirmingDelete(false);
+    setConfirmingCommentId(null);
 
     postsApi
       .get(id, controller.signal)
@@ -189,8 +191,6 @@ export default function PostDetail() {
 
   const handleDeleteComment = async (commentId) => {
     if (deletingComments[commentId]) return;
-    const confirmed = window.confirm('Delete this reply? This cannot be undone.');
-    if (!confirmed) return;
 
     setDeletingComments((current) => ({ ...current, [commentId]: true }));
     try {
@@ -204,6 +204,7 @@ export default function PostDetail() {
             }
           : current
       );
+      setConfirmingCommentId((current) => (current === commentId ? null : current));
       toast.success('Reply deleted.');
     } catch (err) {
       toast.error(err.message || 'Could not delete the reply.');
@@ -348,7 +349,7 @@ export default function PostDetail() {
           {post.tags?.length > 0 && (
             <div className="mt-8 flex flex-wrap gap-1.5">
               {post.tags.map((tag) => (
-                <Link key={tag} to={`/forum?search=${encodeURIComponent(tag)}`} className="tag-pill">
+                <Link key={tag} to={`/forum?tag=${encodeURIComponent(tag)}`} className="tag-pill">
                   #{tag}
                 </Link>
               ))}
@@ -490,18 +491,38 @@ export default function PostDetail() {
                           </Link>
                           <span className="text-xs text-slate-400">{timeAgo(comment.createdAt)}</span>
                         </div>
-                        {commentOwner && (
-                          <button
-                            type="button"
-                            onClick={() => handleDeleteComment(comment.id)}
-                            disabled={deletingComments[comment.id]}
-                            className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-400 transition hover:bg-terracotta-50 hover:text-terracotta-600 disabled:opacity-50"
-                            aria-label="Delete your reply"
-                          >
-                            <Trash2 size={13} />
-                            {deletingComments[comment.id] ? 'Deleting…' : 'Delete'}
-                          </button>
-                        )}
+                        {commentOwner &&
+                          (confirmingCommentId === comment.id ? (
+                            <span className="inline-flex flex-wrap items-center gap-1.5">
+                              <span className="text-xs font-medium text-slate-500">Delete reply?</span>
+                              <button
+                                type="button"
+                                onClick={() => handleDeleteComment(comment.id)}
+                                disabled={deletingComments[comment.id]}
+                                className="rounded-lg bg-terracotta-600 px-2.5 py-1 text-xs font-semibold text-white transition hover:bg-terracotta-700 disabled:opacity-50"
+                              >
+                                {deletingComments[comment.id] ? 'Deleting…' : 'Yes, delete'}
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setConfirmingCommentId(null)}
+                                disabled={deletingComments[comment.id]}
+                                className="rounded-lg px-2 py-1 text-xs font-medium text-slate-500 transition hover:bg-slate-100 disabled:opacity-50"
+                              >
+                                Cancel
+                              </button>
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => setConfirmingCommentId(comment.id)}
+                              className="inline-flex items-center gap-1 rounded-lg px-2 py-1 text-xs font-medium text-slate-400 transition hover:bg-terracotta-50 hover:text-terracotta-600"
+                              aria-label="Delete your reply"
+                            >
+                              <Trash2 size={13} />
+                              Delete
+                            </button>
+                          ))}
                       </div>
                       <p className="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-slate-700">
                         {comment.body}

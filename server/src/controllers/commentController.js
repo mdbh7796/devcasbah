@@ -2,6 +2,7 @@ const prisma = require('../lib/prisma');
 const httpError = require('../lib/httpError');
 const { PUBLIC_USER_FIELDS, publicUser } = require('../utils/serialize');
 const { formatComment } = require('./postController');
+const { toggleLike } = require('../lib/likeToggle');
 
 async function listComments(req, res, next) {
   try {
@@ -71,31 +72,13 @@ async function toggleCommentLike(req, res, next) {
     const comment = await prisma.comment.findUnique({ where: { id: req.params.id } });
     if (!comment) throw httpError(404, 'Comment not found.');
 
-    const existing = await prisma.like.findUnique({
-      where: { userId_commentId: { userId: req.user.id, commentId: comment.id } },
+    const result = await toggleLike({
+      userId: req.user.id,
+      target: 'comment',
+      targetId: comment.id,
+      countWhere: { commentId: comment.id },
     });
-
-    let liked;
-    if (existing) {
-      try {
-        await prisma.like.delete({ where: { id: existing.id } });
-      } catch (err) {
-        // Already removed by a concurrent request — treat as unliked.
-        if (err.code !== 'P2025') throw err;
-      }
-      liked = false;
-    } else {
-      try {
-        await prisma.like.create({ data: { userId: req.user.id, commentId: comment.id } });
-      } catch (err) {
-        // A concurrent request already created this like — treat as liked.
-        if (err.code !== 'P2002') throw err;
-      }
-      liked = true;
-    }
-
-    const likeCount = await prisma.like.count({ where: { commentId: comment.id } });
-    return res.json({ liked, likeCount });
+    return res.json(result);
   } catch (err) {
     return next(err);
   }

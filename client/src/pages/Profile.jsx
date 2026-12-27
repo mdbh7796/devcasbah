@@ -25,6 +25,7 @@ import { EmptyState, PageLoader, Spinner } from '../components/Loading';
 import { formatDate } from '../utils/format';
 
 const EMPTY_FORM = { username: '', bio: '', avatarUrl: '', githubUrl: '', linkedinUrl: '' };
+const PROFILE_PAGE_SIZE = 6;
 
 const prettyUrl = (url = '') => url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
 
@@ -34,7 +35,10 @@ export default function Profile() {
   const toast = useToast();
 
   const [profile, setProfile] = useState(null);
+  const [pagination, setPagination] = useState(null);
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState(null);
   const [reloadKey, setReloadKey] = useState(0);
 
@@ -48,10 +52,15 @@ export default function Profile() {
     setLoading(true);
     setError(null);
     setEditOpen(false);
+    setPage(1);
+    setPagination(null);
 
     usersApi
-      .get(id, controller.signal)
-      .then((data) => setProfile(data.user))
+      .get(id, { page: 1, limit: PROFILE_PAGE_SIZE }, controller.signal)
+      .then((data) => {
+        setProfile(data.user);
+        setPagination(data.pagination);
+      })
       .catch((err) => {
         if (err.name !== 'AbortError') {
           setError({ message: err.message || 'Could not load this profile.', status: err.status });
@@ -65,6 +74,23 @@ export default function Profile() {
   }, [id, reloadKey]);
 
   const isOwn = Boolean(user && profile && user.id === profile.id);
+
+  const handleLoadMore = async () => {
+    if (loadingMore || !pagination?.hasMore) return;
+    setLoadingMore(true);
+    try {
+      const data = await usersApi.get(id, { page: page + 1, limit: PROFILE_PAGE_SIZE });
+      setPage((current) => current + 1);
+      setPagination(data.pagination);
+      setProfile((current) =>
+        current ? { ...current, posts: [...(current.posts || []), ...(data.user.posts || [])] } : current
+      );
+    } catch (err) {
+      toast.error(err.message || 'Could not load more discussions.');
+    } finally {
+      setLoadingMore(false);
+    }
+  };
 
   const openEditor = () => {
     if (!profile) return;
@@ -159,6 +185,7 @@ export default function Profile() {
   }
 
   const posts = profile.posts || [];
+  const postCount = profile.stats?.posts ?? posts.length;
   const likesReceived =
     profile.stats?.likesReceived ?? posts.reduce((sum, post) => sum + (post.likeCount || 0), 0);
 
@@ -242,7 +269,7 @@ export default function Profile() {
           <div className="mt-5 flex flex-wrap gap-3">
             <span className="inline-flex items-center gap-2 rounded-xl border border-majorelle-100 bg-majorelle-50/50 px-3.5 py-2 text-xs font-semibold text-majorelle-700">
               <Pencil size={14} className="text-majorelle-500" />
-              {profile.stats?.posts ?? posts.length} {posts.length === 1 ? 'post' : 'posts'}
+              {postCount} {postCount === 1 ? 'post' : 'posts'}
             </span>
             <span className="inline-flex items-center gap-2 rounded-xl border border-sand-200 bg-sand-50 px-3.5 py-2 text-xs font-semibold text-sand-800">
               <MessageCircle size={14} className="text-sand-600" />
@@ -376,7 +403,7 @@ export default function Profile() {
             </h2>
           </div>
           <span className="text-xs font-semibold uppercase tracking-[0.14em] text-slate-400">
-            {posts.length} {posts.length === 1 ? 'thread' : 'threads'}
+            {postCount} {postCount === 1 ? 'thread' : 'threads'}
           </span>
         </div>
 
@@ -404,13 +431,27 @@ export default function Profile() {
               }
             />
           ) : (
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {posts.map((post, index) => (
-                <Reveal key={post.id} delay={Math.min(index, 6) * 60} className="h-full">
-                  <PostCard post={post} />
-                </Reveal>
-              ))}
-            </div>
+            <>
+              <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+                {posts.map((post, index) => (
+                  <Reveal key={post.id} delay={Math.min(index, 6) * 60} className="h-full">
+                    <PostCard post={post} />
+                  </Reveal>
+                ))}
+              </div>
+              {pagination?.hasMore && (
+                <div className="mt-8 flex justify-center">
+                  <button
+                    type="button"
+                    onClick={handleLoadMore}
+                    disabled={loadingMore}
+                    className="btn-secondary min-w-[180px]"
+                  >
+                    {loadingMore ? 'Loading…' : 'Load more discussions'}
+                  </button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </section>

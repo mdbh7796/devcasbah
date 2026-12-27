@@ -6,6 +6,9 @@ import { useToast } from '../context/ToastContext';
 import AuthLayout from '../components/AuthLayout';
 import { Spinner } from '../components/Loading';
 
+const SHOW_DEMO_CREDENTIALS =
+  import.meta.env.DEV || import.meta.env.VITE_SHOW_DEMO_CREDENTIALS === 'true';
+
 export default function Login() {
   const { user, loading, login } = useAuth();
   const toast = useToast();
@@ -125,27 +128,29 @@ export default function Login() {
         </button>
       </form>
 
-      <div className="mt-6 rounded-2xl border border-dashed border-sand-300 bg-sand-50 p-4">
-        <div className="flex items-start gap-3">
-          <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sand-100 text-sand-700">
-            <Sparkles size={17} />
-          </span>
-          <div className="min-w-0 flex-1">
-            <p className="text-sm font-semibold text-sand-900">Just exploring?</p>
-            <p className="mt-0.5 text-xs leading-5 text-sand-800/80">
-              Use the seeded demo account: <span className="font-mono">yassine@devcasbah.ma</span> /{' '}
-              <span className="font-mono">password123</span>
-            </p>
-            <button
-              type="button"
-              onClick={fillDemo}
-              className="mt-2 text-xs font-semibold text-majorelle-700 underline decoration-majorelle-200 underline-offset-4 transition hover:text-majorelle-900"
-            >
-              Fill demo credentials
-            </button>
+      {SHOW_DEMO_CREDENTIALS && (
+        <div className="mt-6 rounded-2xl border border-dashed border-sand-300 bg-sand-50 p-4">
+          <div className="flex items-start gap-3">
+            <span className="grid h-9 w-9 shrink-0 place-items-center rounded-xl bg-sand-100 text-sand-700">
+              <Sparkles size={17} />
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-sm font-semibold text-sand-900">Just exploring?</p>
+              <p className="mt-0.5 text-xs leading-5 text-sand-800/80">
+                Use the seeded demo account: <span className="font-mono">yassine@devcasbah.ma</span> /{' '}
+                <span className="font-mono">password123</span>
+              </p>
+              <button
+                type="button"
+                onClick={fillDemo}
+                className="mt-2 text-xs font-semibold text-majorelle-700 underline decoration-majorelle-200 underline-offset-4 transition hover:text-majorelle-900"
+              >
+                Fill demo credentials
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      )}
     </AuthLayout>
   );
 }

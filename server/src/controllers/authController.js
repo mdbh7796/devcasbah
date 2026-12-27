@@ -30,9 +30,8 @@ async function signup(req, res, next) {
       },
     });
 
-    const token = signToken(user);
-    setAuthCookie(res, token);
-    return res.status(201).json({ user: privateUser(user), token });
+    setAuthCookie(res, signToken(user));
+    return res.status(201).json({ user: privateUser(user) });
   } catch (err) {
     return next(err);
   }
@@ -49,9 +48,8 @@ async function login(req, res, next) {
     const matches = await bcrypt.compare(password, user.passwordHash);
     if (!matches) throw httpError(401, 'Invalid email or password.');
 
-    const token = signToken(user);
-    setAuthCookie(res, token);
-    return res.json({ user: privateUser(user), token });
+    setAuthCookie(res, signToken(user));
+    return res.json({ user: privateUser(user) });
   } catch (err) {
     return next(err);
   }

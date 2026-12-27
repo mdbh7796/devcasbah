@@ -1,10 +1,11 @@
 const jwt = require('jsonwebtoken');
 const prisma = require('../lib/prisma');
+const { PRIVATE_USER_FIELDS } = require('../utils/serialize');
+const { resolveJwtSecret } = require('../config');
 
 const COOKIE_NAME = 'devcasbah_token';
-const JWT_SECRET = process.env.JWT_SECRET || 'devcasbah-dev-secret-change-me';
 const JWT_EXPIRES_IN = process.env.JWT_EXPIRES_IN || '7d';
-const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+const JWT_SECRET = resolveJwtSecret();
 
 function extractToken(req) {
   if (req.cookies && req.cookies[COOKIE_NAME]) return req.cookies[COOKIE_NAME];
@@ -20,7 +21,10 @@ async function attachUser(req, _res, next) {
 
   try {
     const payload = jwt.verify(token, JWT_SECRET);
-    const user = await prisma.user.findUnique({ where: { id: payload.sub } });
+    const user = await prisma.user.findUnique({
+      where: { id: payload.sub },
+      select: PRIVATE_USER_FIELDS,
+    });
     if (user) req.user = user;
   } catch {
     // Invalid or expired token: continue as anonymous.
@@ -41,18 +45,26 @@ function signToken(user) {
   });
 }
 
-function setAuthCookie(res, token) {
-  res.cookie(COOKIE_NAME, token, {
+function cookieOptions() {
+  return {
     httpOnly: true,
     sameSite: 'lax',
     secure: process.env.COOKIE_SECURE === 'true',
-    maxAge: COOKIE_MAX_AGE_MS,
     path: '/',
+  };
+}
+
+function setAuthCookie(res, token) {
+  const decoded = jwt.decode(token);
+  const maxAge = decoded?.exp ? Math.max(0, decoded.exp * 1000 - Date.now()) : undefined;
+  res.cookie(COOKIE_NAME, token, {
+    ...cookieOptions(),
+    ...(maxAge !== undefined ? { maxAge } : {}),
   });
 }
 
 function clearAuthCookie(res) {
-  res.clearCookie(COOKIE_NAME, { path: '/' });
+  res.clearCookie(COOKIE_NAME, cookieOptions());
 }
 
 module.exports = {

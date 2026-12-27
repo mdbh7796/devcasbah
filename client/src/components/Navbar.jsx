@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link, NavLink, useLocation, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { ChevronDown, LogOut, Menu, Plus, UserRound, X } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
 import Logo from './Logo';
 import Avatar from './Avatar';
+import { isActiveNavLink } from '../utils/nav';
 
 const MARKETING_LINKS = [
   { to: '/forum', label: 'Forum' },
@@ -48,12 +49,7 @@ export default function Navbar() {
     navigate('/');
   };
 
-  const isActiveLink = (to) => {
-    const [path, query] = to.split('?');
-    if (location.pathname !== path) return false;
-    if (!query) return !location.search || path !== '/forum' ? location.search === '' : true;
-    return location.search === `?${query}`;
-  };
+  const isActiveLink = (to) => isActiveNavLink(to, location.pathname, location.search);
 
   return (
     <header className="sticky top-0 z-50 border-b border-majorelle-100/70 bg-paper/85 backdrop-blur-md">

@@ -84,8 +84,12 @@ export const categoriesApi = {
 };
 
 export const usersApi = {
-  get: (id, signal) => request(`/users/${id}`, { signal }),
+  get: (id, params, signal) => request(`/users/${id}${qs(params)}`, { signal }),
   updateMe: (payload) => request('/users/me', { method: 'PUT', body: payload }),
+};
+
+export const tagsApi = {
+  popular: (limit = 8, signal) => request(`/tags/popular${qs({ limit })}`, { signal }),
 };
 
 export { ApiError };

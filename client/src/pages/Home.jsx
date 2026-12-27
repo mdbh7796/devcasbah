@@ -19,6 +19,7 @@ import ZelligeDivider from '../components/ZelligeDivider';
 import ZelligePattern from '../components/ZelligePattern';
 import { PostCardSkeleton } from '../components/Loading';
 import { categoryMeta } from '../utils/categories';
+import { excerpt, readingTime } from '../utils/format';
 
 const FEATURES = [
   {
@@ -193,14 +194,16 @@ export default function Home() {
 
                 <div className="relative">
                   <p className="text-xs font-medium uppercase tracking-[0.16em] text-majorelle-200/80">
-                    Career · 2 min read
+                    {spotlight
+                      ? `${spotlight.category?.name ?? 'Discussion'} · ${readingTime(spotlight.body)} min read`
+                      : 'Career · 2 min read'}
                   </p>
                   <h2 className="mt-2.5 line-clamp-3 font-display text-[1.65rem] leading-snug text-white">
                     {spotlight ? spotlight.title : 'From OFPPT to a remote frontend role'}
                   </h2>
                   <p className="mt-2.5 line-clamp-2 text-sm leading-6 text-majorelle-100/75">
                     {spotlight
-                      ? spotlight.body.replace(/[#*>`\-]/g, '').slice(0, 150) + '…'
+                      ? excerpt(spotlight.body, 150)
                       : 'Two years ago I finished OFPPT with no portfolio and a lot of impostor syndrome. Last month I signed a remote contract…'}
                   </p>
                   <div className="mt-4 flex flex-wrap gap-2">

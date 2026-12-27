@@ -1,12 +1,14 @@
 const prisma = require('../lib/prisma');
 const httpError = require('../lib/httpError');
 const { PUBLIC_USER_FIELDS, publicUser, privateUser } = require('../utils/serialize');
-const { formatPost } = require('./postController');
+const { formatPost, buildPostInclude } = require('./postController');
 
 async function getUser(req, res, next) {
   try {
     const userId = req.params.id;
     const viewerId = req.user?.id;
+    const page = Math.max(1, parseInt(req.query.page, 10) || 1);
+    const limit = Math.min(50, Math.max(1, parseInt(req.query.limit, 10) || 6));
 
     const [user, likesReceived] = await Promise.all([
       prisma.user.findUnique({
@@ -14,18 +16,6 @@ async function getUser(req, res, next) {
         select: {
           ...PUBLIC_USER_FIELDS,
           _count: { select: { posts: true, comments: true } },
-          posts: {
-            orderBy: { createdAt: 'desc' },
-            include: {
-              author: { select: PUBLIC_USER_FIELDS },
-              category: true,
-              tags: { include: { tag: true } },
-              _count: { select: { likes: true, comments: true } },
-              ...(viewerId
-                ? { likes: { where: { userId: viewerId }, select: { id: true } } }
-                : {}),
-            },
-          },
         },
       }),
       prisma.like.count({
@@ -40,16 +30,34 @@ async function getUser(req, res, next) {
 
     if (!user) throw httpError(404, 'User not found.');
 
-    const { posts, _count, ...rest } = user;
+    const { _count, ...rest } = user;
+    const total = _count.posts;
+    const totalPages = Math.max(1, Math.ceil(total / limit));
+
+    const posts = await prisma.post.findMany({
+      where: { authorId: user.id },
+      orderBy: { createdAt: 'desc' },
+      skip: (page - 1) * limit,
+      take: limit,
+      include: buildPostInclude(viewerId),
+    });
+
     return res.json({
       user: {
         ...publicUser(rest),
         stats: {
-          posts: _count.posts,
+          posts: total,
           comments: _count.comments,
           likesReceived,
         },
         posts: posts.map((post) => formatPost(post, viewerId)),
+      },
+      pagination: {
+        page,
+        limit,
+        total,
+        totalPages,
+        hasMore: page < totalPages,
       },
     });
   } catch (err) {

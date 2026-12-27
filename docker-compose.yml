@@ -43,10 +43,12 @@ services:
       NODE_ENV: production
       PORT: 4000
       DATABASE_URL: postgresql://${POSTGRES_USER:-devcasbah}:${POSTGRES_PASSWORD:-devcasbah_secret}@db:5432/${POSTGRES_DB:-devcasbah}?schema=public
-      JWT_SECRET: ${JWT_SECRET:-change-me-in-production-please}
+      # Auth fails fast at startup if this is empty, a placeholder or under 32 chars.
+      JWT_SECRET: ${JWT_SECRET:-}
       JWT_EXPIRES_IN: ${JWT_EXPIRES_IN:-7d}
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:8080}
+      # Same-origin via nginx needs no CORS. Leave empty unless serving the API cross-origin.
+      CORS_ORIGIN: ${CORS_ORIGIN:-}
       AUTH_RATE_LIMIT: ${AUTH_RATE_LIMIT:-30}
     expose:
       - "4000"

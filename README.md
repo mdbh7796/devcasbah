@@ -35,8 +35,10 @@ That's it. On every `up`, a one-shot **`migrate`** container runs before the API
 | --- | --- |
 | `yassine@devcasbah.ma` | `password123` |
 
-All seeded users share the same demo password (see `server/prisma/seed.js`). The login page also has
-a **Fill demo credentials** button.
+All seeded users share the same demo password (see `server/prisma/seed.js`). In development builds
+the login page also shows a **Fill demo credentials** button; it is hidden in production unless
+`VITE_SHOW_DEMO_CREDENTIALS=true` is set at build time. For public deployments set
+`SEED_DEMO_DATA=false` so accounts with a known password are never created.
 
 ### Useful Kiri commands
 
@@ -87,21 +89,29 @@ Browser ──► client (nginx :80 → host :8080)
 `deepmerge-ts` 8.0.3+), and both `client` and `server` ship lockfiles installed deterministically with
 `npm ci` inside the build. `npm audit` reports 0 vulnerabilities for both packages.
 
-Authentication uses a JWT stored in an **httpOnly, SameSite=Lax cookie** (`devcasbah_token`, 7-day
-expiry). Because the frontend and API share one origin through nginx, no CORS or localStorage token
-handling is needed. A `Bearer` token is also accepted for API clients.
+Authentication uses a JWT stored in an **httpOnly, SameSite=Lax cookie** (`devcasbah_token`; the
+cookie lifetime follows `JWT_EXPIRES_IN`). Login/signup responses return only the user object — the
+token is never sent in the JSON body. Because the frontend and API share one origin through nginx,
+CORS is disabled unless `CORS_ORIGIN` is explicitly set, and no localStorage token handling is
+needed. A `Bearer` token is still accepted for API clients.
+
+In production (`NODE_ENV=production`) the API refuses to start if `JWT_SECRET` is missing, shorter
+than 32 characters, or a known placeholder. Responses include Helmet security headers, and nginx
+adds `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, `Permissions-Policy` and a
+Content-Security-Policy to the SPA and proxied API responses.
 
 ---
 
 ## Features
 
 - **Accounts** — signup / login / logout, bcrypt password hashing (passwords capped at 72 bytes),
-  JWT session, editable profile (username, avatar URL, bio, GitHub & LinkedIn links), failed
+  JWT session, editable profile (username, HTTPS avatar URL, bio, GitHub & LinkedIn links), failed
   login/signup rate limiting per IP.
 - **Forum core** — create, edit and delete posts (Markdown body, category, up to 6 tags), flat
   comments, upvotes on both posts and comments (toggle), owner-only edit/delete.
-- **Discovery** — search across titles, bodies, tags and author usernames; filter by category;
-  sort by newest, most upvoted or most commented; "load more" pagination.
+- **Discovery** — search across titles, bodies, tags and author usernames; filter by category or
+  exact tag; global popular tags computed from the database; sort by newest, most upvoted or most
+  commented; "load more" pagination on both the forum and profiles.
 - **Pages**
   - Landing page with hero, zellige pattern, arch showcase, categories, trending posts and CTA
   - Forum feed with search, category pills, sort tabs, sidebar and active-filter chips
@@ -126,7 +136,8 @@ handling is needed. A `Bearer` token is also accepted for API clients.
 | Layer | Tools |
 | --- | --- |
 | Frontend | React 18, Vite 6, React Router 7, Tailwind CSS 3, Context API, Fetch, `react-markdown`, `lucide-react` |
-| Backend | Node.js 24, Express 4, Prisma 6, PostgreSQL 16, `jsonwebtoken`, `bcrypt` 6, `express-validator`, `express-rate-limit`, `cookie-parser`, `cors`, `morgan`, `dotenv` |
+| Backend | Node.js 24, Express 4, Prisma 6, PostgreSQL 16, `helmet`, `jsonwebtoken`, `bcrypt` 6, `express-validator`, `express-rate-limit`, `cookie-parser`, `cors`, `morgan`, `dotenv` |
+| Quality | ESLint 9 (client & server), Vitest + Testing Library (client), Node test runner + Supertest (server) |
 | Runtime | Kiri + Docker Compose, nginx (static + reverse proxy) |
 
 ---
@@ -141,12 +152,13 @@ Defined in `.env` (see `.env.example`):
 | `POSTGRES_USER` | `devcasbah` | Database user |
 | `POSTGRES_PASSWORD` | `devcasbah_local_secret` | Database password |
 | `POSTGRES_DB` | `devcasbah` | Database name |
-| `JWT_SECRET` | dev value | **Change for production** |
-| `JWT_EXPIRES_IN` | `7d` | JWT / cookie lifetime |
+| `JWT_SECRET` | — (required in production) | **Required** in production; at least 32 chars, placeholders are rejected. Dev falls back to a local secret. |
+| `JWT_EXPIRES_IN` | `7d` | JWT lifetime; the auth cookie `maxAge` follows the token expiry |
 | `COOKIE_SECURE` | `false` | Set `true` when serving over HTTPS |
-| `SEED_DEMO_DATA` | `true` | Seed demo users/posts on first boot (`false` = categories only) |
+| `SEED_DEMO_DATA` | `true` | Seed demo users/posts on first boot (`false` = categories only; use `false` in production) |
 | `AUTH_RATE_LIMIT` | `30` | Max failed login/signup attempts per IP per 15 minutes |
-| `CORS_ORIGIN` | `http://localhost:8080` | Allowed CORS origin(s), comma-separated |
+| `CORS_ORIGIN` | empty | Comma-separated allowed origins. Empty disables CORS (same-origin nginx proxy needs none) |
+| `VITE_SHOW_DEMO_CREDENTIALS` | unset | Client build-time flag to show the demo login helper outside dev |
 
 ---
 
@@ -157,8 +169,8 @@ All routes are prefixed with `/api` and reachable through `http://localhost:8080
 ### Auth
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
-| `POST` | `/auth/signup` | — | Create account, set session cookie |
-| `POST` | `/auth/login` | — | Log in, set session cookie |
+| `POST` | `/auth/signup` | — | Create account, set session cookie, return `{ user }` |
+| `POST` | `/auth/login` | — | Log in, set session cookie, return `{ user }` |
 | `POST` | `/auth/logout` | — | Clear session cookie |
 | `GET` | `/auth/me` | optional | Current user, or `{ "user": null }` for guests (always 200) |
 
@@ -180,7 +192,8 @@ All routes are prefixed with `/api` and reachable through `http://localhost:8080
 | Method | Endpoint | Auth | Description |
 | --- | --- | --- | --- |
 | `GET` | `/categories` | — | List categories with post counts |
-| `GET` | `/users/:id` | optional | Public profile with posts and stats |
+| `GET` | `/tags/popular?limit=8` | — | Most-used tags across all posts with counts |
+| `GET` | `/users/:id?page=&limit=` | optional | Public profile, stats, paginated posts (`pagination` included) |
 | `PUT` | `/users/me` | required | Update own profile |
 | `GET` | `/health` | — | Health check |
 
@@ -210,11 +223,12 @@ curl -b /tmp/devcasbah.cookies -H 'Content-Type: application/json' \
 ├── docker-compose.yml          # db + migrate + server + client (Kiri)
 ├── .env / .env.example         # runtime configuration
 ├── README.md
-├── moroccan-dev-forum-prompt.md
 ├── client/                     # React + Vite + Tailwind
 │   ├── Dockerfile              # node build → nginx serve
+│   ├── eslint.config.js        # ESLint flat config
 │   ├── package-lock.json       # committed lockfile (npm ci)
 │   ├── nginx.conf              # SPA fallback + /api reverse proxy
+│   ├── security-headers.conf   # shared nginx security headers (incl. CSP)
 │   ├── tailwind.config.js      # majorelle / terracotta / sand theme tokens
 │   ├── public/favicon.svg
 │   └── src/
@@ -228,20 +242,24 @@ curl -b /tmp/devcasbah.cookies -H 'Content-Type: application/json' \
 │       ├── App.jsx
 │       └── main.jsx
 └── server/                     # Express + Prisma
-    ├── Dockerfile              # build → migrator / prod-deps / runtime stages
+    ├── Dockerfile              # base → build / migrator / prod-deps / runtime (non-root)
+    ├── eslint.config.js        # ESLint flat config
     ├── migrate.sh              # one-shot: migrate deploy → seed
     ├── package-lock.json       # committed lockfile (npm ci)
     ├── prisma/
     │   ├── schema.prisma       # User, Category, Post, Comment, Like, Tag, PostTag
     │   ├── migrations/         # 0001_init, 0002_like_single_target
     │   └── seed.js             # idempotent demo content
+    ├── test/                   # node:test + Supertest suites
     └── src/
-        ├── index.js            # Express app bootstrap
-        ├── routes/             # auth, posts, comments, categories, users
+        ├── index.js            # server bootstrap (dotenv + listen)
+        ├── app.js              # Express app (Helmet, optional CORS, routes)
+        ├── config.js           # JWT secret validation
+        ├── routes/             # auth, posts, comments, categories, users, tags
         ├── controllers/        # request handlers
         ├── middleware/         # auth (JWT cookie), validation, rate limiting, errors
         ├── utils/serialize.js  # public/private user shapes
-        └── lib/                # Prisma client, httpError helper
+        └── lib/                # Prisma client, like toggle helper, httpError helper
 ```
 
 ---
@@ -288,5 +306,18 @@ Lockfiles were generated inside containers. After editing `package.json`, regene
 same way (e.g. `kiri run --rm -v "$PWD/server:/app" -w /app node:24-bookworm-slim npm install
 --package-lock-only`), then commit it so `npm ci` builds stay reproducible.
 
-For production deployments over HTTPS, set `COOKIE_SECURE=true`, use a long random `JWT_SECRET`, and
-update `CORS_ORIGIN` to your public origin.
+Lint and test (with Node available on the host):
+
+```bash
+cd client && npm run lint && npm test
+cd server && npm run lint && npm test
+```
+
+The client tests use Vitest + jsdom and cover formatting helpers, nav active-state logic and Avatar
+error recovery. Server tests use `node --test` + Supertest for config validation, serializers, cookie
+handling, security headers and unauthenticated route guards; database-backed endpoints still need a
+running Postgres to exercise end to end.
+
+For production deployments over HTTPS: set `COOKIE_SECURE=true`, use a long random `JWT_SECRET`
+(32+ chars), set `SEED_DEMO_DATA=false`, and leave `CORS_ORIGIN` empty unless serving the API from
+a different origin (in that case set it to your public origin).

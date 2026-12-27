@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight,
@@ -10,7 +10,7 @@ import {
   SearchX,
   X,
 } from 'lucide-react';
-import { categoriesApi, postsApi } from '../api/client';
+import { categoriesApi, postsApi, tagsApi } from '../api/client';
 import { useAuth } from '../context/AuthContext';
 import PostCard from '../components/PostCard';
 import Reveal from '../components/Reveal';
@@ -27,10 +27,12 @@ export default function Feed() {
 
   const category = searchParams.get('category') || '';
   const search = searchParams.get('search') || '';
+  const tag = searchParams.get('tag') || '';
   const sort = searchParams.get('sort') || 'newest';
 
   const [searchInput, setSearchInput] = useState(search);
   const [categories, setCategories] = useState([]);
+  const [popularTags, setPopularTags] = useState([]);
   const [posts, setPosts] = useState([]);
   const [pagination, setPagination] = useState(null);
   const [page, setPage] = useState(1);
@@ -66,6 +68,16 @@ export default function Feed() {
     return () => controller.abort();
   }, []);
 
+  // Popular tags across the whole forum (not just the loaded page)
+  useEffect(() => {
+    const controller = new AbortController();
+    tagsApi
+      .popular(8, controller.signal)
+      .then((data) => setPopularTags(data.tags || []))
+      .catch(() => {});
+    return () => controller.abort();
+  }, []);
+
   // Keep the input in sync when URL search changes (back button, tag click, etc.)
   useEffect(() => {
     setSearchInput(search);
@@ -74,7 +86,7 @@ export default function Feed() {
   // Reset pagination whenever filters change (covers browser back/forward too)
   useEffect(() => {
     setPage(1);
-  }, [category, search, sort]);
+  }, [category, search, tag, sort]);
 
   // Debounced search → URL
   useEffect(() => {
@@ -96,7 +108,7 @@ export default function Feed() {
     }
 
     postsApi
-      .list({ category, search, sort, page, limit: PAGE_SIZE }, controller.signal)
+      .list({ category, search, tag, sort, page, limit: PAGE_SIZE }, controller.signal)
       .then((data) => {
         setPosts((prev) => (page === 1 ? data.posts : [...prev, ...data.posts]));
         setPagination(data.pagination);
@@ -117,21 +129,9 @@ export default function Feed() {
       });
 
     return () => controller.abort();
-  }, [category, search, sort, page, reloadKey]);
+  }, [category, search, tag, sort, page, reloadKey]);
 
   const activeCategory = categories.find((item) => item.slug === category);
-
-  const popularTags = useMemo(() => {
-    const counts = {};
-    posts.forEach((post) => {
-      post.tags.forEach((tag) => {
-        counts[tag] = (counts[tag] || 0) + 1;
-      });
-    });
-    return Object.entries(counts)
-      .sort((a, b) => b[1] - a[1])
-      .slice(0, 8);
-  }, [posts]);
 
   const selectCategory = (slug) => {
     updateParams({ category: slug });
@@ -151,17 +151,16 @@ export default function Feed() {
 
   const clearAll = () => {
     setSearchInput('');
-    updateParams({ category: '', search: '', sort: '' });
+    updateParams({ category: '', search: '', tag: '', sort: '' });
     setPage(1);
   };
 
-  const handleTagClick = (tag) => {
-    setSearchInput(tag);
-    updateParams({ search: tag });
+  const handleTagClick = (selectedTag) => {
+    updateParams({ tag: tag === selectedTag ? '' : selectedTag });
     setPage(1);
   };
 
-  const hasFilters = Boolean(category || search || (sort && sort !== 'newest'));
+  const hasFilters = Boolean(category || search || tag || (sort && sort !== 'newest'));
 
   return (
     <div className="container-page py-10 sm:py-14">
@@ -295,6 +294,16 @@ export default function Feed() {
                     <X size={12} />
                   </button>
                 )}
+                {tag && (
+                  <button
+                    type="button"
+                    onClick={() => handleTagClick(tag)}
+                    className="inline-flex items-center gap-1 rounded-full bg-majorelle-50 px-2.5 py-1 font-medium text-majorelle-700 hover:bg-majorelle-100"
+                  >
+                    #{tag}
+                    <X size={12} />
+                  </button>
+                )}
                 {sort !== 'newest' && (
                   <button
                     type="button"
@@ -337,9 +346,11 @@ export default function Feed() {
                 icon={SearchX}
                 title="No discussions match your filters"
                 description={
-                  search
-                    ? `Nothing found for “${search}”. Try a different keyword or browse another category.`
-                    : 'This corner is still quiet. Be the first to start a discussion here.'
+                  tag
+                    ? `Nothing tagged “#${tag}” yet. Try another tag or start a discussion with it.`
+                    : search
+                      ? `Nothing found for “${search}”. Try a different keyword or browse another category.`
+                      : 'This corner is still quiet. Be the first to start a discussion here.'
                 }
                 action={
                   hasFilters ? (
@@ -462,16 +473,17 @@ export default function Feed() {
             <Reveal delay={140} className="card p-5">
               <h2 className="text-lg text-majorelle-900">Popular tags</h2>
               <div className="mt-3 flex flex-wrap gap-1.5">
-                {popularTags.map(([tag, count]) => (
+                {popularTags.map((item) => (
                   <button
-                    key={tag}
+                    key={item.name}
                     type="button"
-                    onClick={() => handleTagClick(tag)}
-                    className="tag-pill"
-                    title={`Filter by #${tag}`}
+                    onClick={() => handleTagClick(item.name)}
+                    className={`tag-pill ${tag === item.name ? '!border-majorelle-400 !bg-majorelle-50 !text-majorelle-700' : ''}`}
+                    title={`Filter by #${item.name}`}
+                    aria-pressed={tag === item.name}
                   >
-                    #{tag}
-                    <span className="text-[10px] text-slate-400">{count}</span>
+                    #{item.name}
+                    <span className="text-[10px] text-slate-400">{item.count}</span>
                   </button>
                 ))}
               </div>

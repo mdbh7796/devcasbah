@@ -1,6 +1,7 @@
 const prisma = require('../lib/prisma');
 const httpError = require('../lib/httpError');
 const { PUBLIC_USER_FIELDS, publicUser } = require('../utils/serialize');
+const { toggleLike } = require('../lib/likeToggle');
 
 function normalizeTags(rawTags) {
   let list = [];
@@ -224,31 +225,13 @@ async function togglePostLike(req, res, next) {
     const post = await prisma.post.findUnique({ where: { id: req.params.id } });
     if (!post) throw httpError(404, 'Post not found.');
 
-    const existing = await prisma.like.findUnique({
-      where: { userId_postId: { userId: req.user.id, postId: post.id } },
+    const result = await toggleLike({
+      userId: req.user.id,
+      target: 'post',
+      targetId: post.id,
+      countWhere: { postId: post.id },
     });
-
-    let liked;
-    if (existing) {
-      try {
-        await prisma.like.delete({ where: { id: existing.id } });
-      } catch (err) {
-        // Already removed by a concurrent request — treat as unliked.
-        if (err.code !== 'P2025') throw err;
-      }
-      liked = false;
-    } else {
-      try {
-        await prisma.like.create({ data: { userId: req.user.id, postId: post.id } });
-      } catch (err) {
-        // A concurrent request already created this like — treat as liked.
-        if (err.code !== 'P2002') throw err;
-      }
-      liked = true;
-    }
-
-    const likeCount = await prisma.like.count({ where: { postId: post.id } });
-    return res.json({ liked, likeCount });
+    return res.json(result);
   } catch (err) {
     return next(err);
   }

@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import { ArrowBigUp, Clock3, MessageCircle } from 'lucide-react';
+import { ArrowBigUp, MessageCircle } from 'lucide-react';
 import Avatar from './Avatar';
 import { categoryMeta } from '../utils/categories';
 import { excerpt, readingTime, timeAgo } from '../utils/format';
@@ -39,7 +39,7 @@ export default function PostCard({ post }) {
       {post.tags?.length > 0 && (
         <div className="mt-4 flex flex-wrap gap-1.5">
           {post.tags.slice(0, 4).map((tag) => (
-            <Link key={tag} to={`/forum?search=${encodeURIComponent(tag)}`} className="tag-pill">
+            <Link key={tag} to={`/forum?tag=${encodeURIComponent(tag)}`} className="tag-pill">
               #{tag}
             </Link>
           ))}

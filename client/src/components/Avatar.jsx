@@ -10,16 +10,16 @@ const SIZES = {
 };
 
 export default function Avatar({ user, size = 'md', className = '' }) {
-  const [broken, setBroken] = useState(false);
+  const [failedUrl, setFailedUrl] = useState(null);
   const username = user?.username || '?';
   const sizeClass = SIZES[size] || SIZES.md;
 
-  if (user?.avatarUrl && !broken) {
+  if (user?.avatarUrl && failedUrl !== user.avatarUrl) {
     return (
       <img
         src={user.avatarUrl}
         alt={`${username}'s avatar`}
-        onError={() => setBroken(true)}
+        onError={() => setFailedUrl(user.avatarUrl)}
         className={`${sizeClass} shrink-0 rounded-full border-2 border-white object-cover shadow-sm ring-1 ring-majorelle-100 ${className}`}
       />
     );

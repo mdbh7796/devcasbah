@@ -8,6 +8,12 @@ const PUBLIC_USER_FIELDS = {
   createdAt: true,
 };
 
+// Everything the signed-in user needs — deliberately excludes passwordHash.
+const PRIVATE_USER_FIELDS = {
+  ...PUBLIC_USER_FIELDS,
+  email: true,
+};
+
 function publicUser(user) {
   if (!user) return null;
   return {
@@ -29,4 +35,4 @@ function privateUser(user) {
   };
 }
 
-module.exports = { PUBLIC_USER_FIELDS, publicUser, privateUser };
+module.exports = { PUBLIC_USER_FIELDS, PRIVATE_USER_FIELDS, publicUser, privateUser };

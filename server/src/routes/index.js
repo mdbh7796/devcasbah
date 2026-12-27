@@ -4,6 +4,7 @@ const postRoutes = require('./posts');
 const commentRoutes = require('./comments');
 const categoryRoutes = require('./categories');
 const userRoutes = require('./users');
+const tagRoutes = require('./tags');
 
 const router = Router();
 
@@ -16,5 +17,6 @@ router.use('/posts', postRoutes);
 router.use('/comments', commentRoutes);
 router.use('/categories', categoryRoutes);
 router.use('/users', userRoutes);
+router.use('/tags', tagRoutes);
 
 module.exports = router;
